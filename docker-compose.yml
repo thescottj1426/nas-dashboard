@@ -1,6 +1,6 @@
 services:
   nas-dashboard:
-    build: .
+    build: https://github.com/thescottj1426/nas-dashboard.git
     container_name: nas-dashboard
     ports:
       - "8099:80"
