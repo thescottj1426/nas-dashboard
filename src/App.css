@@ -1,0 +1,96 @@
+.terminal {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+.ascii-header {
+  margin: 0 0 0.5rem;
+  font-size: 0.7rem;
+  line-height: 1.1;
+  text-shadow: 0 0 6px var(--term-green);
+  white-space: pre;
+}
+
+.subheader {
+  letter-spacing: 0.1em;
+  margin-bottom: 0.5rem;
+}
+
+.divider {
+  opacity: 0.5;
+  margin: 0.75rem 0;
+  letter-spacing: -1px;
+}
+
+.services {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.service-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  text-decoration: none;
+  color: inherit;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid transparent;
+}
+
+.service-row:hover {
+  border-color: var(--term-green);
+  background: rgba(0, 255, 70, 0.06);
+}
+
+.dot {
+  width: 1.2em;
+  display: inline-block;
+}
+
+.dot-up {
+  color: var(--term-green);
+  text-shadow: 0 0 6px var(--term-green);
+}
+
+.dot-down {
+  color: var(--term-red);
+}
+
+.dot-checking {
+  color: var(--term-dim);
+  animation: blink 1s steps(2, start) infinite;
+}
+
+.service-name {
+  flex: 1;
+  letter-spacing: 0.05em;
+}
+
+.service-status {
+  opacity: 0.7;
+  font-size: 0.85em;
+}
+
+.footer {
+  margin-top: 1rem;
+  opacity: 0.8;
+}
+
+.footer::after {
+  content: '';
+  display: inline-block;
+  width: 0.6em;
+  height: 1em;
+  background: var(--term-green);
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  animation: blink 1s steps(2, start) infinite;
+}
+
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}

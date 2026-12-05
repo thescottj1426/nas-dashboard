@@ -1,0 +1,7 @@
+services:
+  nas-dashboard:
+    build: .
+    container_name: nas-dashboard
+    ports:
+      - "8099:80"
+    restart: unless-stopped
