@@ -1,51 +1,45 @@
 import { useEffect, useState } from 'react';
 import './App.css';
 
-const SERVICES = [
-  { name: 'JELLYFIN', url: 'http://10.0.0.54:8096' },
-  { name: 'IMMICH', url: 'http://10.0.0.54:30036' },
-  { name: 'PI-HOLE', url: 'http://10.0.0.54:20720/admin' },
-  { name: 'JELLYSEERR', url: 'http://10.0.0.54:5055' },
-  { name: 'SABNZBD', url: 'http://10.0.0.54:8085' },
-];
+const POLL_INTERVAL_MS = 30000;
 
-const CHECK_TIMEOUT_MS = 4000;
-
-function useReachable(url) {
-  const [status, setStatus] = useState('checking');
+function useServiceStatuses() {
+  const [statuses, setStatuses] = useState({});
 
   useEffect(() => {
     let cancelled = false;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
 
-    fetch(url, { mode: 'no-cors', signal: controller.signal })
-      .then(() => {
-        if (!cancelled) setStatus('up');
-      })
-      .catch(() => {
-        if (!cancelled) setStatus('down');
-      })
-      .finally(() => clearTimeout(timer));
+    async function poll() {
+      try {
+        const res = await fetch('/api/status', { cache: 'no-store' });
+        const data = await res.json();
+        if (!cancelled) {
+          setStatuses(Object.fromEntries(data.map((s) => [s.name, s])));
+        }
+      } catch {
+        // leave previous statuses in place on a failed poll
+      }
+    }
 
+    poll();
+    const id = setInterval(poll, POLL_INTERVAL_MS);
     return () => {
       cancelled = true;
-      controller.abort();
-      clearTimeout(timer);
+      clearInterval(id);
     };
-  }, [url]);
+  }, []);
 
-  return status;
+  return statuses;
 }
 
-function ServiceRow({ name, url }) {
-  const status = useReachable(url);
-  const dot = status === 'up' ? '●' : status === 'down' ? '○' : '◌';
-  const label = status === 'up' ? 'ONLINE' : status === 'down' ? 'OFFLINE' : 'CHECKING';
+function ServiceRow({ name, url, status }) {
+  const s = status ?? 'checking';
+  const dot = s === 'up' ? '●' : s === 'down' ? '○' : '◌';
+  const label = s === 'up' ? 'ONLINE' : s === 'down' ? 'OFFLINE' : 'CHECKING';
 
   return (
     <a className="service-row" href={url} target="_blank" rel="noreferrer">
-      <span className={`dot dot-${status}`}>{dot}</span>
+      <span className={`dot dot-${s}`}>{dot}</span>
       <span className="service-name">{name}</span>
       <span className="service-status">[{label}]</span>
     </a>
@@ -54,11 +48,14 @@ function ServiceRow({ name, url }) {
 
 export default function App() {
   const [now, setNow] = useState(new Date());
+  const statuses = useServiceStatuses();
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
   }, []);
+
+  const services = Object.values(statuses);
 
   return (
     <div className="terminal">
@@ -75,7 +72,7 @@ export default function App() {
       <div className="divider">{'='.repeat(48)}</div>
 
       <div className="services">
-        {SERVICES.map((svc) => (
+        {services.map((svc) => (
           <ServiceRow key={svc.name} {...svc} />
         ))}
       </div>
