@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import './App.css';
+import ArrDetailTable from './ArrDetailTable.jsx';
 
 const POLL_INTERVAL_MS = 30000;
 
@@ -66,6 +67,7 @@ export default function App() {
   const [now, setNow] = useState(new Date());
   const statusData = usePolledJson('/api/status');
   const arrStatusData = usePolledJson('/api/arr-status');
+  const arrDetailData = usePolledJson('/api/arr-detail');
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
@@ -101,6 +103,11 @@ export default function App() {
         {arrServices.map((svc) => (
           <ArrStatusRow key={svc.name} {...svc} />
         ))}
+      </div>
+
+      <div className="divider">{'='.repeat(48)}</div>
+      <div style={{ padding: '16px 0' }}>
+        <ArrDetailTable data={arrDetailData} />
       </div>
 
       <div className="divider">{'='.repeat(48)}</div>
