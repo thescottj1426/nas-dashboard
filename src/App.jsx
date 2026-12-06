@@ -3,21 +3,19 @@ import './App.css';
 
 const POLL_INTERVAL_MS = 30000;
 
-function useServiceStatuses() {
-  const [statuses, setStatuses] = useState({});
+function usePolledJson(url) {
+  const [data, setData] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
 
     async function poll() {
       try {
-        const res = await fetch('/api/status', { cache: 'no-store' });
-        const data = await res.json();
-        if (!cancelled) {
-          setStatuses(Object.fromEntries(data.map((s) => [s.name, s])));
-        }
+        const res = await fetch(url, { cache: 'no-store' });
+        const json = await res.json();
+        if (!cancelled) setData(json);
       } catch {
-        // leave previous statuses in place on a failed poll
+        // leave previous data in place on a failed poll
       }
     }
 
@@ -27,9 +25,9 @@ function useServiceStatuses() {
       cancelled = true;
       clearInterval(id);
     };
-  }, []);
+  }, [url]);
 
-  return statuses;
+  return data;
 }
 
 function ServiceRow({ name, url, status }) {
@@ -46,16 +44,36 @@ function ServiceRow({ name, url, status }) {
   );
 }
 
+function ArrStatusRow({ name, healthIssues, missingCount, error }) {
+  const ok = !error && healthIssues === 0;
+  const s = error ? 'down' : ok ? 'up' : 'checking';
+  const dot = s === 'up' ? '●' : s === 'down' ? '○' : '◆';
+
+  const statusText = error
+    ? error.toUpperCase()
+    : `${missingCount ?? '?'} MISSING, ${healthIssues ?? '?'} WARNING${healthIssues === 1 ? '' : 'S'}`;
+
+  return (
+    <div className="service-row">
+      <span className={`dot dot-${s}`}>{dot}</span>
+      <span className="service-name">{name}</span>
+      <span className="service-status">[{statusText}]</span>
+    </div>
+  );
+}
+
 export default function App() {
   const [now, setNow] = useState(new Date());
-  const statuses = useServiceStatuses();
+  const statusData = usePolledJson('/api/status');
+  const arrStatusData = usePolledJson('/api/arr-status');
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
   }, []);
 
-  const services = Object.values(statuses);
+  const services = statusData ?? [];
+  const arrServices = arrStatusData ?? [];
 
   return (
     <div className="terminal">
@@ -74,6 +92,14 @@ export default function App() {
       <div className="services">
         {services.map((svc) => (
           <ServiceRow key={svc.name} {...svc} />
+        ))}
+      </div>
+
+      <div className="divider">{'='.repeat(48)}</div>
+      <div className="subheader">SEARCH / LIBRARY HEALTH</div>
+      <div className="services">
+        {arrServices.map((svc) => (
+          <ArrStatusRow key={svc.name} {...svc} />
         ))}
       </div>
 

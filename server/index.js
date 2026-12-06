@@ -8,6 +8,11 @@ const SERVICES = [
   { name: 'SABNZBD', url: 'http://10.0.0.54:8085', checkUrl: 'http://10.0.0.54:8085' },
 ];
 
+const ARR_SERVICES = [
+  { name: 'SONARR', baseUrl: 'http://10.0.0.54:8989', apiKey: process.env.SONARR_API_KEY },
+  { name: 'RADARR', baseUrl: 'http://10.0.0.54:7878', apiKey: process.env.RADARR_API_KEY },
+];
+
 const CHECK_TIMEOUT_MS = 4000;
 const PORT = 8080;
 
@@ -24,19 +29,51 @@ async function checkService(svc) {
   }
 }
 
+async function checkArrService(svc) {
+  if (!svc.apiKey) {
+    return { name: svc.name, healthIssues: null, missingCount: null, error: 'no API key configured' };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
+  try {
+    const headers = { 'X-Api-Key': svc.apiKey };
+    const [healthRes, missingRes] = await Promise.all([
+      fetch(`${svc.baseUrl}/api/v3/health`, { headers, signal: controller.signal }),
+      fetch(`${svc.baseUrl}/api/v3/wanted/missing?pageSize=1`, { headers, signal: controller.signal }),
+    ]);
+
+    const health = await healthRes.json();
+    const missing = await missingRes.json();
+
+    return {
+      name: svc.name,
+      healthIssues: Array.isArray(health) ? health.length : null,
+      missingCount: typeof missing?.totalRecords === 'number' ? missing.totalRecords : null,
+    };
+  } catch {
+    return { name: svc.name, healthIssues: null, missingCount: null, error: 'unreachable' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const server = http.createServer(async (req, res) => {
-  if (req.url !== '/api/status') {
-    res.writeHead(404).end();
+  if (req.url === '/api/status') {
+    const results = await Promise.all(SERVICES.map(checkService));
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(results));
     return;
   }
 
-  const results = await Promise.all(SERVICES.map(checkService));
+  if (req.url === '/api/arr-status') {
+    const results = await Promise.all(ARR_SERVICES.map(checkArrService));
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(results));
+    return;
+  }
 
-  res.writeHead(200, {
-    'Content-Type': 'application/json',
-    'Cache-Control': 'no-store',
-  });
-  res.end(JSON.stringify(results));
+  res.writeHead(404).end();
 });
 
 server.listen(PORT, () => {
